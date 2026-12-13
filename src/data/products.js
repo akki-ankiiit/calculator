@@ -1,0 +1,51 @@
+export const PRODUCTS = [
+  {
+    id: "k50", name: "K50", fullName: "K50 Floor and Wall Tile Adhesive", category: "Tile adhesives", image: "k50",
+    short: "Ceramic tiles on floors and internal walls", standard: "Type 1, IS 15477:2019",
+    description: "Cement-based adhesive for fixing ceramic tiles on floors and internal walls.",
+    applications: ["Ceramic floor tiles", "Internal wall tiles", "Dry areas"],
+    benefits: ["No soaking of tiles needed", "Thin-bed application", "Ready to mix with water"],
+    packSizes: ["20 kg"], coverage: { kgPerSqmPerMm: 1.5, verified: false },
+    steps: ["Clean the surface of dust and loose material", "Mix with clean water to a lump-free paste", "Apply with a notched trowel and fix tiles within open time"],
+  },
+  {
+    id: "k60", name: "K60", fullName: "K60 Superior Floor and Wall Tile Adhesive", category: "Tile adhesives", image: "k60",
+    short: "Vitrified and ceramic tiles, internal and external", standard: "Type 2T, IS 15477:2019",
+    description: "Polymer-modified adhesive for vitrified and ceramic tiles on floors and walls.",
+    applications: ["Vitrified tiles", "External walls", "Wet areas"],
+    benefits: ["Improved slip resistance", "Suitable for wet areas"],
+    packSizes: ["20 kg"], coverage: { kgPerSqmPerMm: 1.5, verified: false },
+    steps: ["Clean the surface", "Mix with clean water", "Apply with a notched trowel"],
+  },
+  {
+    id: "k80", name: "K80", fullName: "K80 Superior Tile and Stone Adhesive", category: "Tile adhesives", image: "k80",
+    short: "Large format tiles and natural stone", standard: "Type 3, IS 15477:2019",
+    description: "High-performance adhesive for large format tiles and natural stone.",
+    applications: ["Large format tiles", "Natural stone", "Tile on tile"],
+    benefits: ["High bond strength", "Suitable for tile-on-tile"],
+    packSizes: ["20 kg"], coverage: { kgPerSqmPerMm: 1.6, verified: false },
+    steps: ["Clean the surface", "Mix with clean water", "Back-butter large tiles"],
+  },
+  {
+    id: "k90", name: "K90", fullName: "K90 Paramount Tile and Stone Adhesive", category: "Tile adhesives", image: "k90",
+    short: "Heavy stone and facades", standard: "Type 3TS1, IS 15477:2019",
+    description: "Deformable adhesive for heavy stone, facades and demanding substrates.",
+    applications: ["Facades", "Heavy natural stone", "Swimming pools"],
+    benefits: ["Deformable", "For external facades"],
+    packSizes: ["20 kg"], coverage: { kgPerSqmPerMm: 1.6, verified: false },
+    steps: ["Clean the surface", "Mix with clean water", "Apply with a notched trowel"],
+  },
+  {
+    // Original design data: "Epoxy Grout, premium tile joint filler". Pack sizes and technical data are not confirmed.
+    id: "infinity", name: "INFINIA Epoxy Grout", fullName: "INFINIA Epoxy Grout", category: "Epoxy products", image: "bucket",
+    short: "Premium tile joint filler", standard: "",
+    description: "Premium epoxy tile joint filler.", applications: ["Tile joints"], benefits: [],
+    packSizes: [], coverage: null, steps: [],
+  },
+  {
+    id: "grout", name: "Tile Grout", fullName: "Kamdhenu Tile Grout", category: "Tile grouts", image: "grout1kg",
+    short: "Tile and stone joint filling", standard: "",
+    description: "Cement-based grout for filling joints between tiles and stone.", applications: ["Tile joints", "Stone joints"], benefits: ["Neat, even joints", "Easy to apply with a rubber float"],
+    packSizes: ["1 kg"], coverage: null, steps: [],
+  },
+];
