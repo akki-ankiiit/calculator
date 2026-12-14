@@ -2,11 +2,16 @@ import React, { useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Copy, Package, Share2 } from "lucide-react";
 import { Button, Field } from "../../components/ui.jsx";
 import { useT } from "../../lib/i18n.js";
-import { calculateGrout, groutLitres } from "../../lib/calculators/grout.ts";
-import { buildGroutProducts, isCalculable, packNoun } from "../../lib/calculators/groutProducts.js";
+import { calculateGrout } from "../../lib/calculators/grout.ts";
+import {
+  PROVISIONAL_DENSITY,
+  buildGroutProducts,
+  isCalculable,
+  packNoun,
+} from "../../lib/calculators/groutProducts.js";
 import { parseDecimal, validateGroutForm } from "../../lib/calculators/groutValidation.js";
 import { convertArea, dimensionText } from "../../lib/calculators/unitConversions.js";
-import { deleteEstimate, estimateText, formatLitres, loadEstimates, saveEstimate } from "../../lib/estimates.js";
+import { deleteEstimate, estimateText, loadEstimates, saveEstimate } from "../../lib/estimates.js";
 import { Chosen, Estimate, ProductPicker } from "./calc/Flow.jsx";
 import { ResultDetails, SavedEstimateCard } from "./grout/GroutParts.jsx";
 import GroutMeasurements from "./grout/GroutMeasurements.jsx";
@@ -38,10 +43,16 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
   const formRef = useRef(null);
   const product = find(form.productId);
   const ready = isCalculable(product);
-  const errors = validateGroutForm(form, product, !ready);
-  const manualDensity = !ready && form.density ? parseDecimal(form.density) : null;
-  if (manualDensity !== null && !(manualDensity > 0 && manualDensity <= 10))
-    errors.density = "Enter density in kg/L, not kg/m³ (0–10 kg/L).";
+  const typicalDensity = PROVISIONAL_DENSITY[product?.category] ?? PROVISIONAL_DENSITY.other;
+  const entered = !ready && form.density ? parseDecimal(form.density) : null;
+  const enteredOk = entered > 0 && entered <= 10;
+  const density = ready ? product.densityKgPerM3 / 1000 : enteredOk ? entered : typicalDensity;
+  const densitySource = ready ? "verified" : enteredOk ? "entered" : "provisional";
+  // Until a product has approved density data, check the form against the density that will be used
+  const checked =
+    product && !ready ? { ...product, verificationStatus: "verified", densityKgPerM3: density * 1000 } : product;
+  const errors = validateGroutForm(form, checked);
+  if (entered !== null && !enteredOk) errors.density = "Enter density in kg/L, not kg/m³ (0–10 kg/L).";
   const show = (key) => ((touched.all || touched[key]) && errors[key] ? t(errors[key]) : null);
   const set = (patch) => {
     setSnap(null);
@@ -76,13 +87,13 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
       wastagePercent: form.wastage,
     };
     try {
-      input.densityKgPerM3 = ready ? product.densityKgPerM3 : manualDensity ? manualDensity * 1000 : null;
+      input.densityKgPerM3 = density * 1000;
       input.packWeightKg = form.packKg;
-      const result = input.densityKgPerM3 && form.packKg ? calculateGrout(input) : { litres: groutLitres(input) };
+      const result = calculateGrout(input);
       setSnap({
         ...input,
         ...result,
-        manualDensity,
+        densitySource,
         dimensionUnit: form.dimensionUnit,
         productId: product.id,
         productName: product.name,
@@ -116,7 +127,7 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
       wastage: record.wastagePercent,
       customWaste: record.customWaste,
       colour: record.colour || "",
-      density: record.manualDensity ? String(record.manualDensity) : "",
+      density: record.densitySource === "entered" ? String(record.densityKgPerM3 / 1000) : "",
     });
     setTouched({});
     setSnap(record);
@@ -130,7 +141,7 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
     toast(t("Saved"));
   }
   async function send(share) {
-    const text = estimateText(snap, snap.litres ? null : packNoun(snap, snap.packsRequired));
+    const text = estimateText(snap, packNoun(snap, snap.packsRequired));
     try {
       if (share && navigator.share) return await navigator.share({ title: t("Grout estimate"), text });
       await navigator.clipboard.writeText(text);
@@ -140,9 +151,7 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
     }
   }
   // Legacy records were computed with unapproved placeholder data.
-  const history = saved.filter(
-    (e) => (e?.litres > 0 && (!e.productId || find(e.productId))) || (e?.adjustedCoverageSqFt > 0 && find(e.productId)),
-  );
+  const history = saved.filter((e) => e?.adjustedCoverageSqFt > 0 && find(e.productId));
   if (!product) return <p>{t("No grout products available.")}</p>;
   if (step === 0)
     return (
@@ -182,41 +191,42 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
   if (step === 2 && snap) {
     const unit = snap.dimensionUnit ?? "mm";
     const dim = (n) => dimensionText(n, unit);
+    const noun = t(packNoun(snap, snap.packsRequired));
     const rows = [
-      ...(snap.litres
-        ? []
-        : [
-            ["Material needed", `${displayArea(snap.requiredKg)} kg`],
-            ["Estimated surplus", `${displayArea(snap.estimatedSurplusKg)} kg`],
-          ]),
+      ["Purchase quantity", `${snap.packsRequired} ${noun} · ${displayArea(snap.purchaseQuantityKg)} kg`],
+      ["Estimated surplus", `${displayArea(snap.estimatedSurplusKg)} kg`],
       ["Area", `${displayArea(snap.area)} ${t(snap.areaUnit === "sqft" ? "sq ft" : "sq m")}`],
       ["Tile size", `${dim(snap.tileWidthMm)} × ${dim(snap.tileLengthMm)} ${unit}`],
       ["Tile thickness", `${dim(snap.tileThicknessMm)} ${unit}`],
       ["Joint width", `${dim(snap.jointWidthMm)} ${unit}`],
       ["Wastage", `${snap.wastagePercent}%`],
-      ...(snap.manualDensity ? [["Entered density", `${snap.manualDensity} kg/L`]] : []),
+      ["Grout density", `${displayArea(snap.densityKgPerM3 / 1000)} kg/L`],
       ...(snap.colour ? [["Colour", snap.colour]] : []),
     ];
     return (
       <Estimate
-        title={snap.litres ? "Grout volume" : "Grout estimate"}
+        title="Grout needed"
         product={find(snap.productId)}
         pack={snap.packWeightKg}
-        quantity={
-          snap.litres ? formatLitres(snap.litres) : `${snap.packsRequired} ${t(packNoun(snap, snap.packsRequired))}`
-        }
-        caption={
-          snap.litres
-            ? t("Includes {percent}% wastage", { percent: snap.wastagePercent })
-            : `${snap.purchaseQuantityKg} kg · ${t("Total purchase weight")}`
-        }
+        quantity={`${displayArea(snap.requiredKg)} kg`}
+        caption={`${snap.packsRequired} ${noun} · ${t("{kg} kg each · {total} kg in total", {
+          kg: displayArea(snap.packWeightKg),
+          total: displayArea(snap.purchaseQuantityKg),
+        })}`}
         rows={rows}
         note={
           snap.isReferenceProduct
             ? t("Workbook example only")
-            : snap.manualDensity
-              ? t("Based on the density you entered.")
-              : null
+            : snap.densitySource === "provisional"
+              ? t(
+                  "Provisional estimate. Based on a typical density of {density} kg/L. Confirm with the product data sheet.",
+                  {
+                    density: displayArea(snap.densityKgPerM3 / 1000),
+                  },
+                )
+              : snap.densitySource === "entered"
+                ? t("Based on the density you entered.")
+                : null
         }
         edit={() => setStep(1)}
         start={home}
@@ -235,7 +245,7 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
             : []),
         ]}
       >
-        {snap.litres ? (
+        {snap.densitySource !== "verified" && (
           <button
             className="density-link"
             onClick={() => {
@@ -249,11 +259,10 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
               });
             }}
           >
-            {t("Add product density for a pack count")}
+            {t("Change grout density")}
           </button>
-        ) : (
-          <ResultDetails estimate={snap} />
         )}
+        <ResultDetails estimate={snap} />
       </Estimate>
     );
   }
@@ -288,8 +297,12 @@ export default function GroutCalculator({ catalogue, toast, showProduct, step, s
           {!ready && (
             <Field
               className="density"
-              label={t("Product density (optional)")}
-              hint={t("Use the product data sheet for pack counts. Leave blank for litres.")}
+              label={t("Grout density")}
+              hint={t(
+                "Leave blank to use {density} kg/L, a typical value. Use the product data sheet if you have it.",
+                { density: typicalDensity },
+              )}
+              placeholder={String(typicalDensity)}
               inputMode="decimal"
               suffix="kg/L"
               value={form.density}

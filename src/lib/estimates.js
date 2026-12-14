@@ -41,8 +41,6 @@ const num = (n, dp = 2) =>
   new Intl.NumberFormat("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp }).format(n);
 const int = (n) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(n);
 
-export const formatLitres = (litres) => `${litres < 0.01 ? "<0.01" : int(litres)} L`;
-
 /** Plain-text summary for copy and share */
 export function estimateText(e, noun) {
   const unit = e.dimensionUnit ?? "mm";
@@ -50,8 +48,6 @@ export function estimateText(e, noun) {
     tr("Grout estimate (Adhikar)"),
     ...(e.isReferenceProduct ? [tr("Workbook example only")] : []),
     tr("Grout: {name}", { name: [e.productName, e.colour].filter(Boolean).join(" · ") }),
-    ...(e.manualDensity ? [`${tr("Entered density")}: ${e.manualDensity} kg/L`] : []),
-    ...(e.litres && e.packWeightKg ? [`${tr("Pack size")}: ${e.packWeightKg} kg`] : []),
     `${tr("Allow for wastage")}: ${e.wastagePercent}%`,
     tr("Area: {area} {unit}", { area: int(e.area), unit: e.areaUnit === "sqft" ? tr("sq ft") : tr("sq m") }),
     tr("Tile: {length} × {width} × {thickness} {unit}, joint {joint} {unit}", {
@@ -61,17 +57,22 @@ export function estimateText(e, noun) {
       thickness: dimensionText(e.tileThicknessMm, unit),
       joint: dimensionText(e.jointWidthMm, unit),
     }),
-    ...(e.litres
-      ? [formatLitres(e.litres)]
-      : [
-          tr("You need: {packs} {noun}, {weight} kg each ({total} kg in total)", {
-            packs: e.packsRequired,
-            noun: tr(noun),
-            weight: int(e.packWeightKg),
-            total: int(e.purchaseQuantityKg),
-          }),
-          tr("Material required: {kg} kg", { kg: num(e.requiredKg) }),
-        ]),
+    ...(e.densityKgPerM3 ? [`${tr("Grout density")}: ${int(e.densityKgPerM3 / 1000)} kg/L`] : []),
+    tr("Grout needed: {kg} kg", { kg: num(e.requiredKg) }),
+    tr("You need: {packs} {noun}, {weight} kg each ({total} kg in total)", {
+      packs: e.packsRequired,
+      noun: tr(noun),
+      weight: int(e.packWeightKg),
+      total: int(e.purchaseQuantityKg),
+    }),
+    ...(e.densitySource === "provisional"
+      ? [
+          tr(
+            "Provisional estimate. Based on a typical density of {density} kg/L. Confirm with the product data sheet.",
+            { density: int(e.densityKgPerM3 / 1000) },
+          ),
+        ]
+      : []),
     tr("Estimate only. Actual use varies with tile size, joint depth, site conditions and application."),
   ].join("\n");
 }

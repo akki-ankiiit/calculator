@@ -1,5 +1,11 @@
 // Business hub, leads, assets, products, calculators.
 export default {
+  "Grout needed": "ज़रूरी ग्राउट",
+  "Grout needed: {kg} kg": "ज़रूरी ग्राउट: {kg} kg",
+  "Grout density": "ग्राउट का घनत्व",
+  "Change grout density": "ग्राउट का घनत्व बदलें",
+  "Provisional estimate. Based on a typical density of {density} kg/L. Confirm with the product data sheet.": "यह अस्थायी अनुमान है। {density} kg/L के सामान्य घनत्व पर आधारित। उत्पाद डेटा शीट से पुष्टि करें।",
+  "Leave blank to use {density} kg/L, a typical value. Use the product data sheet if you have it.": "सामान्य मान {density} kg/L के लिए खाली छोड़ें। डेटा शीट हो तो उसका मान भरें।",
   "Base": "आधार",
   "Adhesive": "एडहेसिव",
   "Tiles": "टाइलें",

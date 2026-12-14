@@ -27,6 +27,13 @@ import { REFERENCE_PRODUCTS } from "./groutFixtures.js";
  * @property {string} [catalogueId] id in the Adhikar catalogue
  */
 
+/**
+ * Typical density (kg/L) used until a product has approved data-sheet values, so
+ * the result can always be given in kg. These are placeholders, not Kamdhenu data:
+ * the estimate is labelled provisional and the user can replace the value.
+ */
+export const PROVISIONAL_DENSITY = { cementitious: 1.7, epoxy: 1.7, other: 1.7 };
+
 export const GROUT_FORMULA_VERSION = "MYKL-June16-v1";
 
 export const CATEGORY_LABEL = {

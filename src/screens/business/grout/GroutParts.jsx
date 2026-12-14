@@ -3,7 +3,7 @@ import { Check, Layers, Trash2 } from "lucide-react";
 import { Disclosure, Field, IconButton, Img, Segmented, cx } from "../../../components/ui.jsx";
 import { packNoun } from "../../../lib/calculators/groutProducts.js";
 import { formatDecimal, formatNumber } from "../../../lib/format.js";
-import { formatLitres, savedDateLabel } from "../../../lib/estimates.js";
+import { savedDateLabel } from "../../../lib/estimates.js";
 import { useT } from "../../../lib/i18n.js";
 import { dimensionText } from "../../../lib/calculators/unitConversions.js";
 
@@ -228,9 +228,9 @@ export function ResultDetails({ estimate: result }) {
 
 export function SavedEstimateCard({ estimate, available, onOpen, onDelete }) {
   const t = useT();
-  const noun = estimate.litres
-    ? ""
-    : t(packNoun({ category: estimate.category, packagingLabel: estimate.packagingLabel }, estimate.packsRequired));
+  const noun = t(
+    packNoun({ category: estimate.category, packagingLabel: estimate.packagingLabel }, estimate.packsRequired),
+  );
   return (
     <div className="gr-saved">
       <button
@@ -242,7 +242,7 @@ export function SavedEstimateCard({ estimate, available, onOpen, onDelete }) {
       >
         <span className="gr-saved-title">{t(estimate.productName)}</span>
         <span className="gr-saved-sub tnum">
-          {estimate.litres ? formatLitres(estimate.litres) : `${estimate.packsRequired} ${noun}`} · {num(estimate.area)}{" "}
+          {num(estimate.requiredKg)} kg · {estimate.packsRequired} {noun} · {num(estimate.area)}{" "}
           {unitLabel(t, estimate.areaUnit)} · {savedDateLabel(estimate)}
         </span>
       </button>
