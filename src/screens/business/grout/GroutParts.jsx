@@ -3,7 +3,7 @@ import { Check, Layers, Trash2 } from "lucide-react";
 import { Disclosure, Field, IconButton, Img, Segmented, cx } from "../../../components/ui.jsx";
 import { packNoun } from "../../../lib/calculators/groutProducts.js";
 import { formatDecimal, formatNumber } from "../../../lib/format.js";
-import { savedDateLabel } from "../../../lib/estimates.js";
+import { formatLitres, savedDateLabel } from "../../../lib/estimates.js";
 import { useT } from "../../../lib/i18n.js";
 import { dimensionText } from "../../../lib/calculators/unitConversions.js";
 
@@ -49,31 +49,37 @@ export function GroutProductSelector({ products, value, onChange }) {
   );
 }
 
-/** Area plus unit on one line. The field's label is for screen readers; the group heading says it on screen. */
+/** Area with its unit switch above the box, so the box only holds the number. */
 export function AreaInput({ area, unit, onArea, onUnit, error, onBlur, inputRef }) {
   const t = useT();
+  const unitName = t(unit === "sqft" ? "sq ft" : "sq m");
   return (
-    <div className="cl-area gr-area-row">
+    <div className="area">
+      <div className="area-head">
+        <span className="control-label">{t("Total surface area")}</span>
+        <Segmented
+          label={t("Area unit")}
+          value={unit}
+          onChange={onUnit}
+          options={[
+            { value: "sqft", label: t("sq ft") },
+            { value: "sqm", label: t("sq m") },
+          ]}
+        />
+      </div>
       <Field
+        className="area-field"
         label={t("Total surface area")}
         type="text"
         inputMode="decimal"
         autoComplete="off"
         placeholder={t("Enter area")}
+        suffix={unitName}
         value={area}
         error={error}
         onChange={(e) => onArea(e.target.value)}
         onBlur={onBlur}
         ref={inputRef}
-      />
-      <Segmented
-        label={t("Area unit")}
-        value={unit}
-        onChange={onUnit}
-        options={[
-          { value: "sqft", label: t("sq ft") },
-          { value: "sqm", label: t("sq m") },
-        ]}
       />
     </div>
   );
@@ -222,9 +228,9 @@ export function ResultDetails({ estimate: result }) {
 
 export function SavedEstimateCard({ estimate, available, onOpen, onDelete }) {
   const t = useT();
-  const noun = t(
-    packNoun({ category: estimate.category, packagingLabel: estimate.packagingLabel }, estimate.packsRequired),
-  );
+  const noun = estimate.litres
+    ? ""
+    : t(packNoun({ category: estimate.category, packagingLabel: estimate.packagingLabel }, estimate.packsRequired));
   return (
     <div className="gr-saved">
       <button
@@ -236,8 +242,8 @@ export function SavedEstimateCard({ estimate, available, onOpen, onDelete }) {
       >
         <span className="gr-saved-title">{t(estimate.productName)}</span>
         <span className="gr-saved-sub tnum">
-          {estimate.packsRequired} {noun} · {num(estimate.area)} {unitLabel(t, estimate.areaUnit)} ·{" "}
-          {savedDateLabel(estimate)}
+          {estimate.litres ? formatLitres(estimate.litres) : `${estimate.packsRequired} ${noun}`} · {num(estimate.area)}{" "}
+          {unitLabel(t, estimate.areaUnit)} · {savedDateLabel(estimate)}
         </span>
       </button>
       <IconButton icon={Trash2} label={t("Delete saved estimate")} onClick={onDelete} />

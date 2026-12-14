@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateGrout, packsForCombinedAreas, SQFT_PER_SQM, FEET_PER_METRE } from "../grout.ts";
+import { calculateGrout, groutLitres, packsForCombinedAreas, SQFT_PER_SQM, FEET_PER_METRE } from "../grout.ts";
 import { convertArea } from "../unitConversions.js";
 import { validateGroutForm, parseDecimal } from "../groutValidation.js";
 import { REFERENCE_PRODUCTS, WORKBOOK_INPUT, WORKBOOK_EXPECTED } from "../groutFixtures.js";
@@ -19,6 +19,13 @@ const project = {
 };
 const run = (over = {}) => calculateGrout({ ...project, ...over });
 const TOL = 1e-6;
+
+it('estimates joint volume without product data for both area units', () => {
+  const {densityKgPerM3, packWeightKg, ...geometry} = project;
+  const litres = groutLitres(geometry);
+  expect(litres * densityKgPerM3 / 1000).toBeCloseTo(run().requiredKg, 8);
+  expect(groutLitres({...geometry, areaUnit:'sqm', area:geometry.area / SQFT_PER_SQM})).toBeCloseTo(litres, 8);
+});
 
 describe("workbook regression (MYKL-GROUTS-SPREAD-CALCULATOR-June16.xlsx, cells F, I, L)", () => {
   for (const ref of REFERENCE_PRODUCTS) {

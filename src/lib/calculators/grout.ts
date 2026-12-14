@@ -30,6 +30,15 @@ export interface GroutCalculatorInput {
 }
 export type GroutCalculatorResult = ReturnType<typeof calculateGrout>;
 
+// One millimetre of joint depth over one square metre is one litre.
+export function groutLitres(input: Omit<GroutCalculatorInput, 'densityKgPerM3' | 'packWeightKg'>) {
+  const { area, areaUnit, tileWidthMm: W, tileLengthMm: L, tileThicknessMm: T, jointWidthMm: J, wastagePercent } = input;
+  const sqm = areaUnit === 'sqft' ? area / SQFT_PER_SQM : area;
+  const litres = sqm * T * J * (W + L) / ((W + J) * (L + J)) / (1 - wastagePercent / 100);
+  if (!Number.isFinite(litres) || litres <= 0) throw new Error('Check tile dimensions.');
+  return litres;
+}
+
 /**
  * Rounds a pack count that is mathematically a whole number but carries
  * floating-point noise (for example 3.0000000000000004) to that whole number,

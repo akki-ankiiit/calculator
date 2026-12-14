@@ -32,9 +32,9 @@ const positive = (n) => Number.isFinite(n) && n > 0;
  * @param {{minJointWidthMm?:number, maxJointWidthMm?:number, packSizesKg:number[], densityKgPerM3:number|null}|null} product
  * @returns {Record<string,string>} errors keyed by field; empty when the form is valid
  */
-export function validateGroutForm(form, product) {
+export function validateGroutForm(form, product, volumeOnly = false) {
   const e = {};
-  if (!product) {
+  if (!product && !volumeOnly) {
     e.product = "Choose a grout.";
     return e;
   }
@@ -57,7 +57,7 @@ export function validateGroutForm(form, product) {
   if (!positive(T)) e.thickness = "Enter the tile thickness.";
   else if (T > LIMITS.maxThicknessMm) e.thickness = `Maximum thickness: ${limit(LIMITS.maxThicknessMm)}.`;
 
-  const { minJointWidthMm: min, maxJointWidthMm: max } = product;
+  const { minJointWidthMm: min, maxJointWidthMm: max } = product ?? {};
   if (!positive(J)) e.joint = "Enter the joint width.";
   else if (J > LIMITS.maxJointMm) e.joint = `Maximum joint width: ${limit(LIMITS.maxJointMm)}.`;
   else if (positive(L) && positive(W) && J >= Math.min(L, W)) e.joint = "The joint can't be as wide as the tile.";
@@ -66,9 +66,11 @@ export function validateGroutForm(form, product) {
     e.joint = `Enter a joint width supported by this grout${range}.`;
   }
 
-  if (!positive(form.packKg) || !(product.packSizesKg || []).includes(form.packKg)) e.pack = "Choose a pack size.";
-  if (!isCalculable(product)) e.product = "This grout isn't available in the calculator yet.";
-  if (product.colours?.length && !product.colours.includes(form.colour)) e.colour = 'Choose a colour.';
+  if (!volumeOnly) {
+    if (!positive(form.packKg) || !(product.packSizesKg || []).includes(form.packKg)) e.pack = "Choose a pack size.";
+    if (!isCalculable(product)) e.product = "This grout isn't available in the calculator yet.";
+    if (product.colours?.length && !product.colours.includes(form.colour)) e.colour = 'Choose a colour.';
+  }
 
   const w = form.wastage;
   if (!Number.isFinite(w) || w < 0) e.wastage = "Enter a wastage of 0% or more.";

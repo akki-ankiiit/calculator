@@ -1,50 +1,47 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Copy, Package, Share2 } from "lucide-react";
 import { Button, Field } from "../../components/ui.jsx";
 import { useT } from "../../lib/i18n.js";
-import { calculateGrout } from "../../lib/calculators/grout.ts";
+import { calculateGrout, groutLitres } from "../../lib/calculators/grout.ts";
 import { buildGroutProducts, isCalculable, packNoun } from "../../lib/calculators/groutProducts.js";
 import { parseDecimal, validateGroutForm } from "../../lib/calculators/groutValidation.js";
-import { convertArea } from "../../lib/calculators/unitConversions.js";
-import { deleteEstimate, estimateText, loadEstimates, saveEstimate } from "../../lib/estimates.js";
-import { ResultActionRow } from "./calc/CalcKit.jsx";
-import {
-  GroutProductSelector,
-  ResultDetails,
-  ResultRows,
-  ResultSummary,
-  SavedEstimateCard,
-} from "./grout/GroutParts.jsx";
+import { convertArea, dimensionText } from "../../lib/calculators/unitConversions.js";
+import { deleteEstimate, estimateText, formatLitres, loadEstimates, saveEstimate } from "../../lib/estimates.js";
+import { Chosen, Estimate, ProductPicker } from "./calc/Flow.jsx";
+import { ResultDetails, SavedEstimateCard } from "./grout/GroutParts.jsx";
 import GroutMeasurements from "./grout/GroutMeasurements.jsx";
-import "./grout/calculator.css";
+import { Advanced, ProjectHeader, Preview, Submit } from "./calc/Workspace.jsx";
 
-const selection = (p) => ({ productId: p?.id, packKg: p?.packSizesKg[0] ?? null, colour: "" });
+const selection = (p) => ({ productId: p?.id, packKg: p?.packSizesKg[0] ?? null, colour: "", density: "" });
 const displayArea = (n) => (n < 0.01 ? String(n) : String(Number(n.toFixed(2))));
 
-export default function GroutCalculator({ catalogue, toast, showProduct }) {
-  const products = buildGroutProducts(catalogue);
+export default function GroutCalculator({ catalogue, toast, showProduct, step, setStep, home }) {
+  const products = buildGroutProducts(catalogue).sort((a, b) => Number(b.id === "grout") - Number(a.id === "grout"));
   const t = useT();
   const example = import.meta.env.DEV ? buildGroutProducts([], { includeReference: true })[0] : null;
   const find = (id) => products.find((p) => p.id === id) || (example?.id === id ? example : null);
-  const [form, setForm] = useState(() => ({
-    ...selection(products.find(isCalculable) || products.find((p) => p.id === "grout") || products[0]),
+  const fresh = () => ({
+    ...selection(products[0]),
     unit: "sqft",
     dimensionUnit: "mm",
     area: "",
-    tileLength: "",
-    tileWidth: "",
-    tileThickness: "",
-    jointWidth: "",
+    tileLength: "600",
+    tileWidth: "600",
+    tileThickness: "8",
+    jointWidth: "2",
     wastage: 10,
-  }));
+  });
+  const [form, setForm] = useState(fresh);
   const [touched, setTouched] = useState({});
   const [snap, setSnap] = useState(null);
   const [saved, setSaved] = useState(loadEstimates);
-  const resultRef = useRef(null);
   const formRef = useRef(null);
   const product = find(form.productId);
   const ready = isCalculable(product);
-  const errors = validateGroutForm(form, product);
+  const errors = validateGroutForm(form, product, !ready);
+  const manualDensity = !ready && form.density ? parseDecimal(form.density) : null;
+  if (manualDensity !== null && !(manualDensity > 0 && manualDensity <= 10))
+    errors.density = "Enter density in kg/L, not kg/m³ (0–10 kg/L).";
   const show = (key) => ((touched.all || touched[key]) && errors[key] ? t(errors[key]) : null);
   const set = (patch) => {
     setSnap(null);
@@ -59,16 +56,13 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
     const exactArea = convertArea(value, anchor.unit, unit);
     set({ unit, anchor, exactArea, area: unit === anchor.unit ? anchor.text : displayArea(exactArea) });
   };
-  useEffect(() => {
-    if (!snap) return;
-    resultRef.current.focus({ preventScroll: true });
-    resultRef.current.scrollIntoView({ block: "start" });
-  }, [snap?.calculatedAt]);
 
   function calculate(e) {
     e.preventDefault();
     setTouched({ all: true });
     if (Object.keys(errors).length) {
+      if (errors.wastage || errors.colour || errors.product || errors.density)
+        formRef.current.querySelector("details").open = true;
       requestAnimationFrame(() => formRef.current?.querySelector("[aria-invalid=true]")?.focus());
       return;
     }
@@ -79,15 +73,16 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
       tileWidthMm: parseDecimal(form.tileWidth),
       tileThicknessMm: parseDecimal(form.tileThickness),
       jointWidthMm: parseDecimal(form.jointWidth),
-      densityKgPerM3: product.densityKgPerM3,
-      packWeightKg: form.packKg,
       wastagePercent: form.wastage,
     };
     try {
-      const result = calculateGrout(input);
+      input.densityKgPerM3 = ready ? product.densityKgPerM3 : manualDensity ? manualDensity * 1000 : null;
+      input.packWeightKg = form.packKg;
+      const result = input.densityKgPerM3 && form.packKg ? calculateGrout(input) : { litres: groutLitres(input) };
       setSnap({
         ...input,
         ...result,
+        manualDensity,
         dimensionUnit: form.dimensionUnit,
         productId: product.id,
         productName: product.name,
@@ -100,18 +95,19 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
         isReferenceProduct: product.isReferenceProduct,
         calculatedAt: new Date().toISOString(),
       });
+      setStep(2);
     } catch (err) {
       toast(t(err.message), "error");
     }
   }
 
   function open(record) {
-    const p = find(record.productId);
+    const p = find(record.productId) || products[0];
     setForm({
-      productId: p.id,
+      productId: p?.id,
       unit: record.areaUnit,
       area: String(record.area),
-      packKg: p.packSizesKg.includes(record.packWeightKg) ? record.packWeightKg : p.packSizesKg[0],
+      packKg: p?.packSizesKg.includes(record.packWeightKg) ? record.packWeightKg : p?.packSizesKg[0],
       dimensionUnit: record.dimensionUnit ?? "mm",
       tileLength: String(record.tileLengthMm),
       tileWidth: String(record.tileWidthMm),
@@ -120,9 +116,11 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
       wastage: record.wastagePercent,
       customWaste: record.customWaste,
       colour: record.colour || "",
+      density: record.manualDensity ? String(record.manualDensity) : "",
     });
     setTouched({});
     setSnap(record);
+    setStep(2);
   }
   function save() {
     const record = saveEstimate(snap);
@@ -132,7 +130,7 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
     toast(t("Saved"));
   }
   async function send(share) {
-    const text = estimateText(snap, packNoun(snap, snap.packsRequired));
+    const text = estimateText(snap, snap.litres ? null : packNoun(snap, snap.packsRequired));
     try {
       if (share && navigator.share) return await navigator.share({ title: t("Grout estimate"), text });
       await navigator.clipboard.writeText(text);
@@ -142,25 +140,162 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
     }
   }
   // Legacy records were computed with unapproved placeholder data.
-  const history = saved.filter((e) => e?.adjustedCoverageSqFt > 0 && find(e.productId));
+  const history = saved.filter(
+    (e) => (e?.litres > 0 && (!e.productId || find(e.productId))) || (e?.adjustedCoverageSqFt > 0 && find(e.productId)),
+  );
+  if (!product) return <p>{t("No grout products available.")}</p>;
+  if (step === 0)
+    return (
+      <ProductPicker
+        products={products}
+        product={product}
+        select={(p) => {
+          if (p.id !== product.id) set(selection(p));
+        }}
+        packs={product.packSizesKg}
+        pack={form.packKg}
+        changePack={(packKg) => set({ packKg })}
+        next={() => setStep(1)}
+      >
+        {!!history.length && (
+          <details className="panel saved">
+            <summary>
+              {t("Saved")} ({history.length})
+            </summary>
+            {history.map((e) => (
+              <SavedEstimateCard
+                key={e.id}
+                estimate={e}
+                available
+                onOpen={() => open(e)}
+                onDelete={() => {
+                  deleteEstimate(e.id);
+                  setSaved(loadEstimates());
+                  if (snap?.id === e.id) setSnap(null);
+                }}
+              />
+            ))}
+          </details>
+        )}
+      </ProductPicker>
+    );
+  if (step === 2 && snap) {
+    const unit = snap.dimensionUnit ?? "mm";
+    const dim = (n) => dimensionText(n, unit);
+    const rows = [
+      ...(snap.litres
+        ? []
+        : [
+            ["Material needed", `${displayArea(snap.requiredKg)} kg`],
+            ["Estimated surplus", `${displayArea(snap.estimatedSurplusKg)} kg`],
+          ]),
+      ["Area", `${displayArea(snap.area)} ${t(snap.areaUnit === "sqft" ? "sq ft" : "sq m")}`],
+      ["Tile size", `${dim(snap.tileWidthMm)} × ${dim(snap.tileLengthMm)} ${unit}`],
+      ["Tile thickness", `${dim(snap.tileThicknessMm)} ${unit}`],
+      ["Joint width", `${dim(snap.jointWidthMm)} ${unit}`],
+      ["Wastage", `${snap.wastagePercent}%`],
+      ...(snap.manualDensity ? [["Entered density", `${snap.manualDensity} kg/L`]] : []),
+      ...(snap.colour ? [["Colour", snap.colour]] : []),
+    ];
+    return (
+      <Estimate
+        title={snap.litres ? "Grout volume" : "Grout estimate"}
+        product={find(snap.productId)}
+        pack={snap.packWeightKg}
+        quantity={
+          snap.litres ? formatLitres(snap.litres) : `${snap.packsRequired} ${t(packNoun(snap, snap.packsRequired))}`
+        }
+        caption={
+          snap.litres
+            ? t("Includes {percent}% wastage", { percent: snap.wastagePercent })
+            : `${snap.purchaseQuantityKg} kg · ${t("Total purchase weight")}`
+        }
+        rows={rows}
+        note={
+          snap.isReferenceProduct
+            ? t("Workbook example only")
+            : snap.manualDensity
+              ? t("Based on the density you entered.")
+              : null
+        }
+        edit={() => setStep(1)}
+        start={home}
+        items={[
+          {
+            key: "save",
+            label: t(snap.id ? "Saved" : "Save"),
+            icon: snap.id ? BookmarkCheck : Bookmark,
+            disabled: !!snap.id,
+            onClick: save,
+          },
+          { key: "copy", label: t("Copy"), icon: Copy, onClick: () => send(false) },
+          { key: "share", label: t("Share"), icon: Share2, onClick: () => send(true) },
+          ...(!snap.isReferenceProduct && snap.productId
+            ? [{ key: "product", label: t("Product"), icon: Package, onClick: () => showProduct(snap.productId) }]
+            : []),
+        ]}
+      >
+        {snap.litres ? (
+          <button
+            className="density-link"
+            onClick={() => {
+              setStep(1);
+              requestAnimationFrame(() => {
+                const field = formRef.current?.querySelector(".density input");
+                if (field) {
+                  field.closest("details").open = true;
+                  field.focus();
+                }
+              });
+            }}
+          >
+            {t("Add product density for a pack count")}
+          </button>
+        ) : (
+          <ResultDetails estimate={snap} />
+        )}
+      </Estimate>
+    );
+  }
   return (
-    <div className="screen gr-page ck">
-      <header>
-        <div>
-          <h1>{t("Grout calculator")}</h1>
-          <p>{t("Estimate the grout required for your project.")}</p>
-        </div>
-      </header>
-      <form ref={formRef} onSubmit={calculate} noValidate>
-        <section className="gr-pick">
-          <h2>{t("Choose a grout")}</h2>
-          <GroutProductSelector
-            products={products}
-            value={form.productId}
-            onChange={(id) => set(selection(find(id)))}
+    <div className="workspace">
+      <form className="panel stack" ref={formRef} onSubmit={calculate} noValidate>
+        <ProjectHeader
+          reset={() => {
+            setForm({ ...fresh(), ...selection(product), packKg: form.packKg });
+            setSnap(null);
+            setTouched({});
+            formRef.current.querySelector("details").open = false;
+          }}
+        />
+        <Chosen product={product} pack={form.packKg} change={() => setStep(0)} />
+        <GroutMeasurements
+          form={form}
+          set={set}
+          onUnit={changeUnit}
+          touch={(key) => setTouched((prev) => ({ ...prev, [key]: true }))}
+          show={show}
+        />
+        <Advanced>
+          <Field
+            label={t("Wastage")}
+            suffix="%"
+            inputMode="decimal"
+            value={form.customWaste ?? form.wastage}
+            error={show("wastage")}
+            onChange={(e) => set({ customWaste: e.target.value, wastage: parseDecimal(e.target.value) })}
           />
           {!ready && (
-            <p role="status">{t("Estimate pending: we need approved density and pack data for this grout.")}</p>
+            <Field
+              className="density"
+              label={t("Product density (optional)")}
+              hint={t("Use the product data sheet for pack counts. Leave blank for litres.")}
+              inputMode="decimal"
+              suffix="kg/L"
+              value={form.density}
+              error={show("density")}
+              onChange={(e) => set({ density: e.target.value })}
+            />
           )}
           {example && !ready && (
             <Button
@@ -171,8 +306,9 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
                   ...selection(example),
                   area: form.area || "1000",
                   drafts: {},
-                  tileWidth: form.tileWidth || "300",
-                  tileLength: form.tileLength || "600",
+                  tileWidth: "300",
+                  tileLength: "600",
+                  custom: false,
                   tileThickness: form.tileThickness || "8",
                   jointWidth: form.jointWidth || "2",
                 })
@@ -200,92 +336,16 @@ export default function GroutCalculator({ catalogue, toast, showProduct }) {
               ))}
             </Field>
           )}
-        </section>
-        <GroutMeasurements
-          product={product}
-          form={form}
-          set={(patch) => set("area" in patch ? { ...patch, anchor: null } : patch)}
-          onUnit={changeUnit}
-          touch={(key) => setTouched((prev) => ({ ...prev, [key]: true }))}
-          show={show}
-        />
-        <Button block type="submit" disabled={!ready}>
-          {t("grout.calculate", "Calculate grout")}
-        </Button>
+        </Advanced>
+        <Submit label={t("grout.calculate")} />
       </form>
-      {snap && (
-        <section
-          className="gr-result"
-          key={snap.calculatedAt}
-          ref={resultRef}
-          tabIndex={-1}
-          aria-label={t("Grout estimate")}
-        >
-          <div>
-            <div className="gr-total">
-              <Package size={24} strokeWidth={1.75} aria-hidden />
-              {snap.isReferenceProduct && <p>{t("Workbook example only")}</p>}
-              <h2>
-                {t(snap.productName)} {snap.colour}
-              </h2>
-              <ResultSummary estimate={snap} />
-            </div>
-            <ResultActionRow
-              items={[
-                {
-                  key: "save",
-                  label: t(snap.id ? "Saved" : "Save"),
-                  icon: snap.id ? BookmarkCheck : Bookmark,
-                  disabled: !!snap.id,
-                  onClick: save,
-                },
-                { key: "copy", label: t("Copy"), icon: Copy, onClick: () => send(false) },
-                { key: "share", label: t("Share"), icon: Share2, onClick: () => send(true) },
-                ...(!snap.isReferenceProduct
-                  ? [{ key: "product", label: t("Product"), icon: Package, onClick: () => showProduct(snap.productId) }]
-                  : []),
-              ]}
-            />
-            <Button
-              block
-              variant="secondary"
-              onClick={() => {
-                setSnap(null);
-                formRef.current.querySelector("input")?.focus();
-              }}
-            >
-              {t("Edit")}
-            </Button>
-          </div>
-          <div>
-            <ResultRows estimate={snap} />
-            <ResultDetails estimate={snap} />
-            <p>
-              {t(
-                "Coverage is approximate. Actual use depends on tile dimensions, joint width and depth, site conditions, wastage and technique. Sufficient thin-set may reduce grout use.",
-              )}
-            </p>
-          </div>
-        </section>
-      )}
-      {!!history.length && (
-        <section>
-          <h2>{t("Saved")}</h2>
-          {history.map((e) => (
-            <SavedEstimateCard
-              key={e.id}
-              estimate={e}
-              available
-              onOpen={() => open(e)}
-              onDelete={() => {
-                deleteEstimate(e.id);
-                setSaved(loadEstimates());
-                if (snap?.id === e.id) setSnap(null);
-              }}
-            />
-          ))}
-        </section>
-      )}
+      <Preview
+        length={form.tileLength}
+        width={form.tileWidth}
+        joint={form.jointWidth}
+        thickness={form.tileThickness}
+        unit={form.dimensionUnit}
+      />
     </div>
   );
 }

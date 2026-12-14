@@ -36,16 +36,17 @@ export const PRODUCTS = [
     steps: ["Clean the surface", "Mix with clean water", "Apply with a notched trowel"],
   },
   {
-    // Original design data: "Epoxy Grout, premium tile joint filler". Pack sizes and technical data are not confirmed.
-    id: "infinity", name: "INFINIA Epoxy Grout", fullName: "INFINIA Epoxy Grout", category: "Epoxy products", image: "bucket",
+    id: "infinity", name: "Infinia Epoxy", fullName: "Kamdhenu Infinia Epoxy", category: "Epoxy products", image: "bucket",
     short: "Premium tile joint filler", standard: "",
     description: "Premium epoxy tile joint filler.", applications: ["Tile joints"], benefits: [],
-    packSizes: [], coverage: null, steps: [],
+    packSizes: ["1 kg", "5 kg"], coverage: null, steps: [],
+    groutConfig: { category: "epoxy", packagingLabel: "kit", packSizesKg: [1, 5] },
   },
   {
     id: "grout", name: "Tile Grout", fullName: "Kamdhenu Tile Grout", category: "Tile grouts", image: "grout1kg",
     short: "Tile and stone joint filling", standard: "",
     description: "Cement-based grout for filling joints between tiles and stone.", applications: ["Tile joints", "Stone joints"], benefits: ["Neat, even joints", "Easy to apply with a rubber float"],
     packSizes: ["1 kg"], coverage: null, steps: [],
+    groutConfig: { category: "cementitious", packagingLabel: "bag", packSizesKg: [1] },
   },
 ];

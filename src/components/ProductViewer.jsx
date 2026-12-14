@@ -297,7 +297,7 @@ export default function ProductViewer({ model, fallback, label, className, hold 
       aria-label={label ? t("{label}, 3D view. Drag to turn.", { label: t(label) }) : t("3D view. Drag to turn.")}
       tabIndex={0}
     >
-      {state === "failed" && fallback ? <img className="pv-fallback" src={fallback} alt="" /> : null}
+      {state !== "ready" && fallback ? <img className="pv-fallback" src={fallback} alt="" /> : null}
     </div>
   );
 }
