@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Calculator, ChevronDown, Lightbulb, Minus, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Box, Calculator, ChevronDown, Lightbulb, Minus, Plus, RotateCcw } from "lucide-react";
 import { Button } from "../../../components/ui.jsx";
 import { useT } from "../../../lib/i18n.js";
 import { dimensionText } from "../../../lib/calculators/unitConversions.js";
@@ -19,7 +19,7 @@ export function ProjectHeader({ reset }) {
   );
 }
 
-export function Size({ sizes, value, onChange, unit, changeUnit, custom }) {
+export function Size({ sizes, value, onChange, unit, changeUnit, custom, units = ["mm", "in", "ft"] }) {
   const t = useT();
   const quick = ["300x300", "600x600", value && !["300x300", "600x600"].includes(value) ? value : "600x1200"];
   const display = (size) =>
@@ -55,9 +55,9 @@ export function Size({ sizes, value, onChange, unit, changeUnit, custom }) {
         {unit}
         <ChevronDown size={16} />
         <select aria-label={t("Dimension unit")} value={unit} onChange={(e) => changeUnit(e.target.value)}>
-          <option>mm</option>
-          <option>in</option>
-          <option>ft</option>
+          {units.map((u) => (
+            <option key={u}>{u}</option>
+          ))}
         </select>
       </label>
     </div>
@@ -151,20 +151,6 @@ export function DimensionControl({
   );
 }
 
-export function Advanced({ children }) {
-  const t = useT();
-  return (
-    <details className="advanced">
-      <summary>
-        <SlidersHorizontal size={20} />
-        {t("Advanced options")}
-        <ChevronDown size={20} />
-      </summary>
-      <div className="stack">{children}</div>
-    </details>
-  );
-}
-
 export function Submit({ label }) {
   return (
     <Button type="submit" block icon={Calculator}>
@@ -187,19 +173,15 @@ export function Preview({ length, width, thickness, joint, unit, bed }) {
       <div className="drawing">
         <TileAnimation focus={bed ? "adhesive" : "grout"} fallback={fallback} />
       </div>
-      <div className="tip">
-        <Lightbulb size={20} />
-        <div>
-          <strong>{t("Measuring tip")}</strong>
-          <p>
-            {bed
-              ? t("Check the adhesive bed thickness recommended for your tile size and surface.")
-              : t(
-                  "Measure the gap between two tiles for the joint width. Use the full tile thickness for the joint depth.",
-                )}
-          </p>
+      {!bed && (
+        <div className="tip">
+          <Lightbulb size={20} />
+          <div>
+            <strong>{t("Measuring tip")}</strong>
+            <p>{t("Measure the gap between two tiles for the joint width. Use the full tile thickness for the joint depth.")}</p>
+          </div>
         </div>
-      </div>
+      )}
     </aside>
   );
 }

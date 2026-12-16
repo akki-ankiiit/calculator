@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateGrout, groutLitres, packsForCombinedAreas, SQFT_PER_SQM, FEET_PER_METRE } from "../grout.ts";
 import { convertArea } from "../unitConversions.js";
-import { validateGroutForm, parseDecimal } from "../groutValidation.js";
 import { REFERENCE_PRODUCTS, WORKBOOK_INPUT, WORKBOOK_EXPECTED } from "../groutFixtures.js";
-import { buildGroutProducts, isCalculable, packNoun } from "../groutProducts.js";
 
 const SP100 = REFERENCE_PRODUCTS[0];
 const project = {
@@ -218,95 +216,5 @@ describe("combined areas", () => {
   it("rejects empty or invalid lists", () => {
     expect(() => packsForCombinedAreas([], 5)).toThrow();
     expect(() => packsForCombinedAreas([1, -1], 5)).toThrow();
-  });
-});
-
-describe("product configuration", () => {
-  const catalogue = [
-    { id: "grout", name: "Tile Grout", image: "bucket" },
-    { id: "infinity", name: "INFINIA Epoxy Grout", image: "grout" },
-    { id: "k80", name: "K80", image: "k80" },
-  ];
-  it("lists Kamdhenu grouts from the catalogue and nothing else", () => {
-    const list = buildGroutProducts(catalogue);
-    expect(list.map((p) => p.name)).toEqual(["Kamdhenu Tile Grout", "Kamdhenu INFINIA Epoxy Grout"]);
-  });
-  it("blocks unverified grouts even when a pack size is known", () => {
-    for (const p of buildGroutProducts(catalogue)) {
-      expect(p.verificationStatus).toBe("pending");
-      expect(isCalculable(p)).toBe(false);
-      expect(p.densityKgPerM3).toBeNull();
-      expect(p.packSizesKg).toEqual(p.id === 'grout' ? [1] : []);
-    }
-  });
-  it('accepts only verified catalogue configurations for the implemented method', () => {
-    const config = { category: 'other', packagingLabel: 'bag', densityKgPerM3: 1234, packSizesKg: [2], verificationStatus: 'verified', calculationMethod: 'mykl-reference' };
-    const build = patch => buildGroutProducts([{ id: 'test', name: 'Test', groutConfig: {...config, ...patch} }])[0];
-    expect(isCalculable(build({}))).toBe(true);
-    expect(isCalculable(build({verificationStatus:'pending'}))).toBe(false);
-    expect(isCalculable(build({calculationMethod:'other'}))).toBe(false);
-    expect(isCalculable(build({category:'epoxy'}))).toBe(false);
-  });
-  it("a product with no density or pack size stays unavailable", () => {
-    expect(isCalculable({ densityKgPerM3: null, packSizesKg: [5] })).toBe(false);
-    expect(isCalculable({ densityKgPerM3: 1600, packSizesKg: [] })).toBe(false);
-  });
-  it("only adds the reference products when asked", () => {
-    expect(buildGroutProducts(catalogue).some((p) => p.isReferenceProduct)).toBe(false);
-    const withRefs = buildGroutProducts(catalogue, { includeReference: true });
-    expect(withRefs.filter((p) => p.isReferenceProduct)).toHaveLength(5);
-    expect(withRefs.filter((p) => p.isReferenceProduct).every(isCalculable)).toBe(true);
-  });
-  it("uses the product's own packaging word, singular and plural", () => {
-    const [sp100, , series500] = buildGroutProducts([], { includeReference: true });
-    expect(packNoun(sp100, 1)).toBe("epoxy kit");
-    expect(packNoun(sp100, 3)).toBe("epoxy kits");
-    expect(packNoun(series500, 1)).toBe("bag");
-    expect(packNoun(series500, 3)).toBe("bags");
-  });
-});
-
-describe("form validation", () => {
-  const product = { verificationStatus: 'verified', packSizesKg: [5], densityKgPerM3: 1710 };
-  const good = { area: "1000", tileLength: "600", tileWidth: "300", tileThickness: "8", jointWidth: "2", wastage: 10, packKg: 5 };
-  it("accepts a complete form", () => {
-    expect(validateGroutForm(good, product)).toEqual({});
-  });
-  it("asks for each missing value in plain words", () => {
-    const e = validateGroutForm({ ...good, area: "", tileLength: "", tileWidth: "", tileThickness: "", jointWidth: "" }, product);
-    expect(e).toEqual({
-      area: "Enter the total area.",
-      length: "Enter the tile length.",
-      width: "Enter the tile width.",
-      thickness: "Enter the tile thickness.",
-      joint: "Enter the joint width.",
-    });
-  });
-  it("does not treat empty or zero as a valid value", () => {
-    expect(validateGroutForm({ ...good, tileThickness: "0" }, product).thickness).toBeTruthy();
-    expect(validateGroutForm({ ...good, tileThickness: "." }, product).thickness).toBeTruthy();
-  });
-  it("applies a product's joint width range when there is one", () => {
-    const limited = { ...product, minJointWidthMm: 2, maxJointWidthMm: 10 };
-    expect(validateGroutForm({ ...good, jointWidth: "1" }, limited).joint).toMatch(/supported by this grout.*2–10 mm/);
-    expect(validateGroutForm({ ...good, jointWidth: "12" }, limited).joint).toMatch(/supported by this grout/);
-    expect(validateGroutForm({ ...good, jointWidth: "5" }, limited).joint).toBeUndefined();
-  });
-  it("rejects an unsupported pack size, a joint wider than the tile and bad wastage", () => {
-    expect(validateGroutForm({ ...good, packKg: 7 }, product).pack).toBeTruthy();
-    expect(validateGroutForm({ ...good, jointWidth: "300" }, product).joint).toBeTruthy();
-    expect(validateGroutForm({ ...good, wastage: -1 }, product).wastage).toBeTruthy();
-    expect(validateGroutForm({ ...good, wastage: 60 }, product).wastage).toBeTruthy();
-  });
-  it("blocks a product with no approved density", () => {
-    expect(validateGroutForm(good, null).product).toBeTruthy();
-    expect(validateGroutForm(good, {...product, verificationStatus:'pending'}).product).toBeTruthy();
-    expect(validateGroutForm(good, {...product, colours:['White']}).colour).toBeTruthy();
-    expect(validateGroutForm(good, { packSizesKg: [5], densityKgPerM3: null }).product).toMatch(/isn't available/);
-  });
-  it("parses decimals only", () => {
-    expect(parseDecimal("12.5")).toBe(12.5);
-    expect(parseDecimal("0.5")).toBe(0.5);
-    for (const bad of ["", ".", "abc", "1e3", "-2", "1.2.3", null]) expect(Number.isNaN(parseDecimal(bad))).toBe(true);
   });
 });

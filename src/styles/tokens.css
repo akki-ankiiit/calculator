@@ -14,7 +14,7 @@
   --action: #cb350d;
   --action-pressed: #b02d0a;
   --on-action: #ffffff;
-  --bg: #f8f8f5;
+  --bg: #fafaf8;
   --canvas: #efefea;
   --surface: #ffffff;
   --surface-raised: #f2f2ee;
@@ -46,10 +46,10 @@
 
   /* Shape, sizes and icons: see docs/DESIGN_RULES.md */
   --r-pill: 999px;
-  --r-input: 12px;
+  --r-input: 10px;
   --r-button: var(--r-pill);
-  --r-card: 16px;
-  --r-editorial: 20px;
+  --r-card: 12px;
+  --r-editorial: 16px;
   --r-sheet: 24px;
 
   --s-1: 4px;

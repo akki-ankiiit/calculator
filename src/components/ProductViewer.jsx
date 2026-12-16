@@ -8,11 +8,17 @@ const loadThree = () =>
     import("three"),
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/environments/RoomEnvironment.js"),
-  ]).then(([THREE, { GLTFLoader }, { RoomEnvironment }]) => ({ THREE, GLTFLoader, RoomEnvironment })));
+    import("three/examples/jsm/libs/meshopt_decoder.module.js"),
+  ]).then(([THREE, { GLTFLoader }, { RoomEnvironment }, { MeshoptDecoder }]) => ({
+    THREE,
+    GLTFLoader,
+    RoomEnvironment,
+    MeshoptDecoder,
+  })));
 
 const models = new Map();
-const loadModel = (GLTFLoader, url) => {
-  if (!models.has(url)) models.set(url, new GLTFLoader().loadAsync(url));
+const loadModel = (GLTFLoader, MeshoptDecoder, url) => {
+  if (!models.has(url)) models.set(url, new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url));
   return models.get(url);
 };
 
@@ -29,7 +35,7 @@ const IDLE_MS = 1800; // wait after a drag before spinning again
  * gently either side of its starting angle, and after a drag it eases back.
  * Used where the pack is a picture of the product, not a thing to inspect.
  */
-export default function ProductViewer({ model, fallback, label, className, hold = false }) {
+export default function ProductViewer({ model, fallback, label, className, hold = false, interactive = true }) {
   const t = useT();
   const host = useRef(null);
   const [state, setState] = useState("loading"); // loading | ready | failed
@@ -48,8 +54,8 @@ export default function ProductViewer({ model, fallback, label, className, hold 
 
     (async () => {
       try {
-        const { THREE, GLTFLoader, RoomEnvironment } = await loadThree();
-        const gltf = await loadModel(GLTFLoader, model);
+        const { THREE, GLTFLoader, RoomEnvironment, MeshoptDecoder } = await loadThree();
+        const gltf = await loadModel(GLTFLoader, MeshoptDecoder, model);
         if (disposed) return;
 
         renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -60,6 +66,7 @@ export default function ProductViewer({ model, fallback, label, className, hold 
         renderer.toneMappingExposure = 0.92;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         const canvas = renderer.domElement;
         canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab";
         el.appendChild(canvas);
@@ -94,18 +101,30 @@ export default function ProductViewer({ model, fallback, label, className, hold 
           if (!o.isMesh) return;
           o.castShadow = true;
           o.receiveShadow = false;
-          // Printed paper and moulded plastic are matte: tame the glossy specular the files ship with
+          // Woven paper bags and moulded plastic are matte. The files ship with roughness/metalness
+          // maps and specular/clearcoat extensions that read as shiny under studio light, so flatten them.
           for (const m of [].concat(o.material)) {
             if (!m || m.userData.matte) continue;
             m.userData.matte = true;
             const plastic = "clearcoat" in m && m.clearcoat > 0;
-            m.roughness = plastic ? Math.max(m.roughness ?? 0.5, 0.55) : Math.max(m.roughness ?? 1, 0.82);
-            if ("specularIntensity" in m) m.specularIntensity = plastic ? 0.5 : 0.28;
-            if ("clearcoat" in m) {
-              m.clearcoat = plastic ? 0.12 : 0;
-              m.clearcoatRoughness = 0.6;
+            m.metalness = 0;
+            m.metalnessMap = null;
+            m.roughnessMap = null;
+            m.roughness = plastic ? 0.78 : 0.94;
+            if ("specularIntensity" in m) {
+              m.specularIntensity = plastic ? 0.25 : 0.1;
+              m.specularIntensityMap = null;
+              m.specularColorMap = null;
             }
+            if ("clearcoat" in m) {
+              m.clearcoat = 0;
+              m.clearcoatMap = null;
+              m.clearcoatRoughnessMap = null;
+            }
+            if ("sheen" in m) m.sheen = 0;
+            if (m.normalScale) m.normalScale.multiplyScalar(0.8);
             m.envMapIntensity = 1;
+            if (m.map) m.map.anisotropy = maxAniso;
             m.needsUpdate = true;
           }
         });
@@ -294,8 +313,13 @@ export default function ProductViewer({ model, fallback, label, className, hold 
       ref={host}
       className={cx("pv", `is-${state}`, className)}
       role="img"
-      aria-label={label ? t("{label}, 3D view. Drag to turn.", { label: t(label) }) : t("3D view. Drag to turn.")}
-      tabIndex={0}
+      aria-label={
+        interactive
+          ? label ? t("{label}, 3D view. Drag to turn.", { label: t(label) }) : t("3D view. Drag to turn.")
+          : label ? t(label) : undefined
+      }
+      aria-hidden={interactive ? undefined : true}
+      tabIndex={interactive ? 0 : undefined}
     >
       {state !== "ready" && fallback ? <img className="pv-fallback" src={fallback} alt="" /> : null}
     </div>

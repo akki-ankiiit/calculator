@@ -6,7 +6,11 @@
     "strict": true,
     "allowJs": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src/lib/calculators/*.ts"]
+  "include": [
+    "src/lib/calculators/*.ts",
+    "src/data/*.ts"
+  ]
 }

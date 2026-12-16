@@ -1,0 +1,48 @@
+import type { ProductConfig } from "./productRegistry.ts";
+
+/** Pack sizes are the fixed Bondure packaging. Consumption and yield are entered by the customer. */
+export const BONDURE: ProductConfig[] = [
+  {
+    id: "bondure-screed",
+    name: "Screed",
+    brand: "Bondure",
+    category: "Floor Screed",
+    packageType: "Bag",
+    packageWeightKg: 40,
+    availablePackSizes: [40],
+    calculationMethod: "linear-rate",
+    kind: "screed",
+    supportedApplications: ["Floor levelling"],
+    thicknessOptionsMm: [20, 25, 30, 40, 50, 75],
+    formulaVersion: "screed-v2",
+    dataStatus: { packaging: "approved", consumption: "missing", completeMixOrBinder: "missing" },
+  },
+  {
+    id: "bondure-aac",
+    name: "AAC Block Jointing Mortar",
+    brand: "Bondure",
+    category: "Block Jointing Mortar",
+    packageType: "Bag",
+    packageWeightKg: 40,
+    availablePackSizes: [40],
+    calculationMethod: "block-mortar",
+    kind: "aac",
+    formulaVersion: "aac-module-v2",
+    dataStatus: { packaging: "approved", mixedYieldLitresPerKg: "missing", approvedJoints: "missing" },
+  },
+  {
+    id: "bondure-plaster",
+    name: "WallStark Ready Mix Plaster",
+    brand: "Bondure",
+    category: "Ready Mix Plaster",
+    packageType: "Bag",
+    packageWeightKg: 50,
+    availablePackSizes: [50],
+    calculationMethod: "linear-rate",
+    kind: "plaster",
+    supportedApplications: ["Internal plaster", "External plaster"],
+    thicknessOptionsMm: [6, 8, 10, 12, 15, 18, 20],
+    formulaVersion: "plaster-v2",
+    dataStatus: { packaging: "approved", consumption: "missing", thicknessLimits: "missing" },
+  },
+];

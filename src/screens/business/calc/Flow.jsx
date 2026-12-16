@@ -1,119 +1,142 @@
 import React from "react";
-import { ArrowRight, Check, ChevronRight, Grid2x2, Layers, Pencil, Plus } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Grid2x2, Layers, Pencil, Plus, SprayCan, Package } from "lucide-react";
 import { Button, Img, Segmented } from "../../../components/ui.jsx";
 import { useT } from "../../../lib/i18n.js";
 import { ResultActionRow } from "./CalcKit.jsx";
+import ProductViewer from "../../../components/ProductViewer.jsx";
+import { img, modelUrl } from "../../../data/media.js";
 
 const MATERIALS = {
-  grout: { icon: Grid2x2, packs: ["grout1kg", "bucket"] },
-  adhesive: { icon: Layers, packs: ["k90", "k80", "k50"] },
+  grout: { icon: Grid2x2, model: "infinia", packs: ["grout1kg", "bucket"], title: "Grout/Epoxy", sub: "Fill the joints between tiles" },
+  adhesive: { icon: Layers, model: "k90-white", packs: ["k90", "k80", "k50"], title: "Tile adhesive", sub: "Fix tiles to floors and walls" },
+  bondure: {
+    icon: Package,
+    model: "bondure-plaster",
+    packs: ["bondure-screed", "bondure-aac", "bondure-plaster"],
+    title: "Bondure",
+    sub: "AAC mortar, plaster and screed",
+  },
+  cleaner: { icon: SprayCan, packs: ["shinex"], title: "Tile cleaner", sub: "Clean tiles after fixing and grouting" },
 };
 
 export function MaterialHome({ select }) {
   const t = useT();
   return (
     <section className="home">
-      <p>{t("Choose a material to estimate how much you need.")}</p>
       <div className="materials">
-        {["grout", "adhesive"].map((key) => {
-          const grout = key === "grout";
-          return (
-            <button key={key} className="material" onClick={() => select(key)}>
-              <span className="material-art" data-material={key} aria-hidden>
-                <span className="material-badge">{React.createElement(MATERIALS[key].icon, { size: 20 })}</span>
-                {MATERIALS[key].packs.map((pack) => (
-                  <Img key={pack} eager src={pack} className={`pack pack-${pack}`} />
-                ))}
-              </span>
-              <span className="material-copy">
-                <strong>{t(grout ? "Grout" : "Tile adhesive")}</strong>
-                <span>{t(grout ? "Fill the joints between tiles" : "Fix tiles to floors and walls")}</span>
-              </span>
-              <span className="forward">
-                <ArrowRight size={20} />
-              </span>
-            </button>
-          );
-        })}
+        {Object.entries(MATERIALS).map(([key, m]) => (
+          <button key={key} className="material" onClick={() => select(key)}>
+            <span className="material-art" data-material={key} aria-hidden>
+              {m.model ? (
+                <ProductViewer className="material-3d" model={modelUrl(m.model)} fallback={img(m.packs[0])} label={m.title} hold interactive={false} />
+              ) : m.packs.length ? (
+                m.packs.map((pack) => <Img key={pack} eager src={pack} className={`pack pack-${pack}`} />)
+              ) : (
+                <span className="material-icon">{React.createElement(m.icon, { size: 56, strokeWidth: 1.25 })}</span>
+              )}
+            </span>
+            <span className="material-copy">
+              <strong>{t(m.title)}</strong>
+              <span>{t(m.sub)}</span>
+            </span>
+            <span className="forward">
+              <ChevronRight size={20} />
+            </span>
+          </button>
+        ))}
       </div>
     </section>
   );
 }
 
-export function Progress({ step }) {
+export function Progress({ step, onBack }) {
   const t = useT();
   return (
     <ol className="progress">
-      {["Product", "Measurements", "Result"].map((label, i) => (
+      {["Product", "Details", "Result"].map((label, i) => (
         <li key={label} aria-current={i === step ? "step" : undefined} className={i < step ? "reached" : ""}>
-          <span className="sr-only">{t(label)}</span>
+          {i < step ? (
+            <button type="button" aria-label={t(label)} onClick={() => onBack(i)} />
+          ) : (
+            <span className="sr-only">{t(label)}</span>
+          )}
         </li>
       ))}
     </ol>
   );
 }
 
-export function ProductPicker({ products, product, select, packs, pack, changePack, next, children }) {
+/** Pack photo, or an icon for a product that has no photo yet */
+export function Thumb({ product }) {
+  if (product.image) return <Img src={product.image} eager />;
+  const Icon = product.calc === "cleaner" ? SprayCan : Package;
+  return (
+    <span className="img product-icon" aria-hidden>
+      <Icon size={32} strokeWidth={1.5} />
+    </span>
+  );
+}
+
+export function ProductPicker({ products, product, select, packs = [], pack, packUnit = "kg", changePack, next, notice, children }) {
   const t = useT();
   return (
-    <section className="picker stack">
-      <h2>{t("Choose a product")}</h2>
-      <div className="products">
-        {products.map((p) => (
-          <button
-            type="button"
-            className="product-choice"
-            key={p.id}
-            aria-pressed={product?.id === p.id}
-            onClick={() => select(p)}
-          >
-            <Img src={p.image} eager />
-            <span>
-              <strong>{t(p.name)}</strong>
-              <span>
-                {p.packSizesKg
-                  ? p.packSizesKg.map((n) => `${n} kg`).join(" · ") +
-                    (p.packSizesKg.length === 1 ? ` ${t(p.packagingLabel)}` : "")
-                  : t(p.short)}
+    <section className="picker">
+      <div className="products" role="group" aria-label={t("Choose a product")}>
+        {products.map((p) => {
+          const selected = product?.id === p.id;
+          return (
+            <button type="button" className="product-choice" key={p.id} aria-pressed={selected} onClick={() => select(p)}>
+              <span className="product-thumb">
+                <Thumb product={p} />
               </span>
-            </span>
-            <span className="radio">{product?.id === p.id && <Check size={16} />}</span>
-          </button>
-        ))}
+              <span className="product-copy">
+                <strong>{t(p.name)}</strong>
+                {p.calc === "adhesive" && p.standard && <span className="product-short">{t(p.short)}</span>}
+                {p.calc === "grout" && <span className="product-short">{t(p.short)}</span>}
+              </span>
+              <span className="product-check" aria-hidden><Check size={16} /></span>
+            </button>
+          );
+        })}
       </div>
-      {packs.length > 1 && (
-        <div className="pack-row">
-          <strong>{t("Pack size")}</strong>
-          <Segmented
-            label={t("Pack size")}
-            value={pack}
-            onChange={changePack}
-            options={packs.map((value) => ({ value, label: `${value} kg` }))}
-          />
+      <div className="picker-side">
+        {packs?.length > 1 && (
+          <div className="pack-row">
+            <strong>{t("Pack size")}</strong>
+            <Segmented label={t("Pack size")} value={pack} onChange={changePack} options={packs.map((value) => ({ value, label: `${value} ${packUnit}` }))} />
+          </div>
+        )}
+        {notice && (
+          <p className="estimate-note" role="status">
+            {notice}
+          </p>
+        )}
+        <div className="picker-cta">
+          <Button onClick={next} disabled={!product}>
+            {t("Continue")} <ArrowRight size={18} />
+          </Button>
         </div>
-      )}
-      <Button block onClick={next} disabled={!product}>
-        {t("Continue")} <ArrowRight size={20} />
-      </Button>
+      </div>
       {children}
     </section>
   );
 }
 
-export function Chosen({ product, pack, change }) {
+export function Chosen({ product, pack, change, unit = "kg" }) {
   const t = useT();
   return (
     <button className="chosen" type="button" onClick={change}>
-      <Img src={product.image} eager />
+      <Thumb product={product} />
       <strong>
-        {t(product.name)} · {pack} kg
+        {t(product.name)}
+        {pack ? ` · ${pack} ${unit}` : ""}
       </strong>
       <ChevronRight size={20} />
     </button>
   );
 }
 
-export function Estimate({ title, quantity, caption, product, pack, art, items, rows, note, edit, start, children }) {
+export function Estimate({ title, quantity, caption, product, pack, unit = "kg", art, items, rows, note, edit, start, children }) {
   const t = useT();
   return (
     <section className="estimate">
@@ -131,7 +154,7 @@ export function Estimate({ title, quantity, caption, product, pack, art, items, 
         {product && (
           <div className="estimate-name">
             <strong>{t(product.name)}</strong>
-            <span>{pack} kg</span>
+            <span>{pack} {unit}</span>
           </div>
         )}
         <ResultActionRow items={items} />

@@ -44,9 +44,10 @@ button {
   gap: 8px;
   transition: transform var(--d-press) var(--ease-out);
 }
-button:active:not(:disabled) {
+button:active:not(:disabled):not(:focus-visible) {
   transform: scale(0.97);
 }
+button:focus-visible, button:focus-visible * { transition: none; }
 .lucide {
   stroke-width: 1.75;
 }
@@ -70,7 +71,7 @@ button:disabled {
 :focus-visible,
 .language:focus-within,
 .units:focus-within {
-  outline: 2px solid var(--tint-line);
+  outline: 2px solid var(--action);
   outline-offset: 3px;
 }
 svg {
@@ -97,8 +98,21 @@ summary {
   align-items: center;
 }
 .mast .wrap {
-  padding-top: var(--s-8);
-  gap: var(--s-2);
+  padding-block: var(--s-5);
+  gap: var(--s-1);
+  border-bottom: 1px solid var(--border);
+}
+.mast .icon-btn {
+  background: transparent;
+  border: none;
+  border-radius: var(--r-button);
+  color: var(--text-2);
+}
+.mast button:first-child {
+  margin-left: -12px;
+}
+.mast button:last-child {
+  margin-right: -12px;
 }
 .language,
 .units {
@@ -123,7 +137,7 @@ summary {
 }
 h1 {
   margin-right: auto;
-  font: 600 26px/32px var(--font);
+  font: 500 clamp(20px, 3vw, 28px)/1.25 var(--font);
   letter-spacing: -0.02em;
 }
 h2 {
@@ -158,10 +172,8 @@ p {
   transform: translateX(var(--thumb-x, 0px));
   pointer-events: none;
 }
-.segmented.is-placed .segmented-thumb {
-  transition:
-    transform 260ms var(--ease-out),
-    width 260ms var(--ease-out);
+.segmented.is-placed:not(:has(:focus-visible)) .segmented-thumb {
+  transition: transform 180ms var(--ease-out);
 }
 .segmented button {
   flex: 1;
@@ -171,7 +183,7 @@ p {
   font-weight: 500;
   color: var(--text-2);
   border-radius: var(--r-pill);
-  white-space: nowrap;
+  line-height: 20px;
 }
 .segmented button:focus-visible {
   outline-offset: -2px;
@@ -222,15 +234,16 @@ p {
   font-size: 14px;
 }
 .field-control {
+  position: relative;
   display: flex;
   align-items: center;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, var(--surface));
   border-radius: var(--r-input);
   background: var(--surface);
   height: var(--control);
 }
 .field-control:focus-within {
-  border-color: var(--ink);
+  border-color: var(--action);
 }
 .field-control :is(input, select) {
   outline: none;
@@ -247,7 +260,7 @@ p {
 .field-control:has(select)::after {
   content: "";
   position: absolute;
-  bottom: 23px;
+  bottom: 21px;
   right: 19px;
   width: 7px;
   height: 7px;
@@ -468,6 +481,16 @@ details[open] > summary svg:last-child {
   color: var(--text-2);
   font-size: 14px;
 }
+.advanced h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text);
+  min-height: var(--h-md);
+}
 .advanced .stack {
   padding-top: 15px;
   color: var(--text);
@@ -499,7 +522,7 @@ details[open] > summary svg:last-child {
   width: var(--h-md);
   height: var(--h-md);
   color: var(--text);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-button);
   border: 1px solid var(--border);
   background: var(--surface);
 }
@@ -511,7 +534,7 @@ details[open] > summary svg:last-child {
   padding: var(--s-5) 0 0;
 }
 @media (min-width: 761px) {
-  .workspace:has(.advanced[open]) .preview {
+  .workspace .preview {
     align-self: start;
     position: sticky;
     top: 20px;
@@ -720,7 +743,7 @@ dd {
     max-width: 540px;
   }
   .mast .wrap {
-    padding-top: var(--s-4);
+    padding-block: var(--s-3);
   }
   .intro {
     margin: var(--s-4) 0;
@@ -777,4 +800,26 @@ dd {
   width: 1px;
   height: 1px;
   overflow: hidden;
+}
+
+/* Shared heading rhythm */
+h1,
+h2,
+h3,
+h4,
+.material-copy strong {
+  font-family: var(--font);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+.material-copy strong {
+  font-size: 20px;
+  line-height: 26px;
+}
+.mast-title {
+  font-weight: 500;
 }

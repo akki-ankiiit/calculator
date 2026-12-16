@@ -11,15 +11,23 @@ import { Button, Img } from "./components/ui.jsx";
 import { MaterialHome, Progress } from "./screens/business/calc/Flow.jsx";
 import { PRODUCTS } from "./data/products.js";
 import { LangContext, setLanguage, translate } from "./lib/i18n.js";
-import GroutCalculator from "./screens/business/GroutCalculator.jsx";
-import Calculator from "./screens/business/Calculator.jsx";
+import CalculatorScreen from "./screens/business/CalculatorScreen.jsx";
 import "./styles/tokens.css";
 import "./styles/app.css";
 import "./styles/flow.css";
+import "./styles/details.css";
+
+const GROUPS = {
+  grout: ["grout", "infinity"],
+  adhesive: ["k50", "k60", "k80", "k90", "kamdhenu-x"],
+  bondure: ["bondure-screed", "bondure-aac", "bondure-plaster"],
+  cleaner: ["shinex"],
+};
+const TITLES = { grout: "Grout", adhesive: "Tile adhesive", bondure: "Bondure", cleaner: "Tile cleaner" };
 
 // Public calculator entry: use catalogue data directly, without a partner session.
 export default function ProductCalculator({ catalogue = PRODUCTS }) {
-  const readMode = () => (["grout", "adhesive"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "");
+  const readMode = () => (["grout", "adhesive", "bondure", "cleaner"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "");
   const [mode, setMode] = useState(readMode);
   const [step, setStep] = useState(0);
   const title = useRef(null);
@@ -98,8 +106,8 @@ export default function ProductCalculator({ catalogue = PRODUCTS }) {
                 <ArrowLeft size={20} />
               </button>
             )}
-            <h1 ref={title} tabIndex={-1}>
-              {t(mode === "grout" ? "Grout calculator" : mode ? "Tile adhesive" : "Material calculator")}
+            <h1 ref={title} tabIndex={-1} className={mode ? undefined : "mast-title"}>
+              {t(TITLES[mode] || "Material calculator")}
             </h1>
             <label className="language icon-btn" title={t("Language")}>
               <Globe size={20} />
@@ -127,8 +135,8 @@ export default function ProductCalculator({ catalogue = PRODUCTS }) {
             <MaterialHome select={select} />
           ) : (
             <>
-              <Progress step={step} />
-              {mode === "grout" ? <GroutCalculator {...props} /> : <Calculator {...props} />}
+              <Progress step={step} onBack={setStep} />
+              <CalculatorScreen key={mode} {...props} ids={GROUPS[mode]} />
             </>
           )}
           <div className="toasts" role="status">
